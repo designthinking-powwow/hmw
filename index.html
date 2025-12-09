@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Possibility | How Might We Generator</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=Quicksand:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        body { 
+            font-family: 'Quicksand', 'Noto Sans TC', sans-serif; 
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        /* Hide Scrollbar but keep functionality */
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        /* Custom Animations */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float { animation: float 6s ease-in-out infinite; }
+        
+        @keyframes fadeInScale {
+            from { opacity: 0; transform: scale(0.95); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-pop { animation: fadeInScale 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .animate-shake { animation: shake 0.3s ease-in-out; }
+
+        /* Glassmorphism Utilities */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.5);
+        }
+        
+        .glass-card {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.8);
+        }
+    </style>
+
+    <!-- Import Map -->
+    <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@18.2.0",
+        "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+        "lucide-react": "https://esm.sh/lucide-react@0.292.0?deps=react@18.2.0"
+      }
+    }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 transition-colors duration-700">
+    <div id="root"></div>
+
+    <script type="text/babel" data-type="module">
+        import React, { useState, useEffect, useMemo, useRef } from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { 
+            Lightbulb, Briefcase, BookOpen, Utensils, Cpu, Car, Palette, Globe, Leaf, Heart, Users, Smile,
+            Info, Languages, ArrowRight, ArrowUp, RefreshCw, X, Sparkles, Grid, ChevronDown, ChevronUp, RotateCcw,
+            Zap, Rocket, Coffee, Lock, Unlock
+        } from 'lucide-react';
+
+        // --- CONSTANTS ---
+        const DAILY_VIEW_LIMIT = 3;
+
+        const CATEGORIES = [
+            { id: 'all', zh: '全部隨機', en: 'Surprise All', icon: <Sparkles className="w-4 h-4" />, special: true },
+            { id: 'mystery', zh: '驚喜彩蛋', en: 'Mystery', icon: <Zap className="w-4 h-4" />, special: true },
+            { id: 'life', zh: '生活日常', en: 'Life', icon: <Heart className="w-4 h-4" /> },
+            { id: 'education', zh: '教育學習', en: 'Education', icon: <BookOpen className="w-4 h-4" /> },
+            { id: 'food', zh: '美食營養', en: 'Food', icon: <Utensils className="w-4 h-4" /> },
+            { id: 'creative', zh: '創意藝術', en: 'Creativity', icon: <Palette className="w-4 h-4" /> },
+            { id: 'tech', zh: '科技未來', en: 'Tech', icon: <Cpu className="w-4 h-4" /> },
+            { id: 'relationships', zh: '人際社群', en: 'Social', icon: <Users className="w-4 h-4" /> },
+            { id: 'transport', zh: '交通移動', en: 'Transport', icon: <Car className="w-4 h-4" /> },
+            { id: 'wellbeing', zh: '身心健康', en: 'Wellness', icon: <Smile className="w-4 h-4" /> },
+            { id: 'sdgs', zh: '愛護地球', en: 'Earth', icon: <Globe className="w-4 h-4" /> },
+            { id: 'work', zh: '工作效率', en: 'Work', icon: <Briefcase className="w-4 h-4" /> },
+            { id: 'business', zh: '商業創新', en: 'Business', icon: <RefreshCw className="w-4 h-4" /> },
+            { id: 'esg', zh: 'ESG責任', en: 'ESG', icon: <Leaf className="w-4 h-4" /> },
+        ];
+
+        // --- FULL DATABASE ---
+        const QUESTION_DATABASE = {
+            child: {
+                mystery: [
+                    {
+                        zh:"我們要如何發明一種「隱形斗篷」，讓我在玩捉迷藏的時候，身體後面的光線可以轉彎，讓別人完全看不到我？", 
+                        en:"How might we invent an invisibility cloak that bends light around us, making us completely invisible during hide-and-seek?", 
+                        case_zh:"【案例：Hyperstealth 隱形盾牌】\n這家科技公司研發了一種特殊的「量子隱形材料」，它不像哈利波特的布料，而是一片像透鏡一樣的塑膠板。它能折射背後的光線，讓躲在板子後面的人，看起來就像憑空消失了一樣，只看得到模糊的背景。", 
+                        case_en:"【Case: Hyperstealth Biotechnology】\nThey created a material called 'Quantum Stealth' that bends light to make people behind it invisible, primarily designed for military camouflage."
+                    }, 
+                    {
+                        zh:"我們要如何像魚一樣在水裡呼吸，不需要背那個超級重的氧氣瓶，也能自由自在地去海底探險？", 
+                        en:"How might we breathe underwater like a fish without carrying heavy oxygen tanks, allowing us to explore the ocean freely?", 
+                        case_zh:"【案例：人造魚鰓 (Artificial Gills)】\n科學家正在研發一種特殊的晶體材料，它能像魚鰓一樣，直接從海水裡「抓取」氧氣。雖然目前還在實驗室階段，但未來的潛水裝備可能只需要戴上一個小小的面罩，就能讓人類在水中無限期呼吸。", 
+                        case_en:"【Case: Artificial Gills】\nScientists are developing materials that can extract oxygen directly from water, potentially replacing heavy scuba tanks in the future."
+                    }
+                ],
+                life: [
+                    { 
+                        zh: "我們要如何把整理房間這件無聊的工作，變成一場像尋寶遊戲一樣好玩的冒險，讓我在不知不覺中把玩具收好？", 
+                        en: "How might we turn the boring task of cleaning the room into an exciting treasure hunt adventure, making us tidy up without noticing?", 
+                        case_zh: "【案例：近藤麻理惠 (Marie Kondo)】\n她教導人們在整理時把物品當作朋友。不是問「我要丟什麼」，而是把每個玩具拿在手上問「它讓我心動嗎？」。如果決定要丟掉，要對它說「謝謝你的陪伴」。這把枯燥的勞動轉化為一種充滿感恩的儀式。", 
+                        case_en: "【Case: Marie Kondo】\nShe turns tidying into a ritual of gratitude. Instead of focusing on what to throw away, she asks if an item 'sparks joy', making the process emotional and engaging." 
+                    },
+                    { 
+                        zh: "我們要如何不用說話，就能跟家裡的狗狗進行真正的「聊天」，知道牠現在是想吃飯、想散步還是想玩球？", 
+                        en: "How might we have a real conversation with our dogs without using words, knowing exactly if they want food, a walk, or play?", 
+                        case_zh: "【案例：FluentPet】\n這家公司受到語言治療師的啟發，發明了一種地板上的「拼圖按鈕」。主人錄下「吃飯」、「散步」等聲音。狗狗經過訓練後，會用腳踩按鈕來組合成句子，例如「想要 + 玩球 + 現在」，成功打破了物種間的溝通障礙。", 
+                        case_en: "【Case: FluentPet】\nThey created recordable sound buttons that dogs can press with their paws to express needs like 'food', 'outside', or 'play', effectively teaching dogs to 'talk'." 
+                    }
+                ],
+                education: [
+                    {
+                        zh:"我們要如何讓故事書裡的角色不再只是畫在紙上，而是能跳出來站在我的桌子上，親自演戲給我看？",
+                        en:"How might we make characters in storybooks jump out of the paper and act out the story right on my desk?",
+                        case_zh:"【案例：AR 擴增實境童書】\n許多現代出版社利用 AR 技術。你只要拿平板電腦照著書本，恐龍或公主就會以 3D 動畫的方式「站」在書本上，甚至還會發出聲音跟你對話，讓閱讀變成了看電影一樣的體驗。",
+                        case_en:"【Case: AR Storybooks】\nPublishers use Augmented Reality apps where pointing a tablet at a book page makes 3D characters appear and interact with the reader."
+                    }
+                ],
+                food: [
+                    {
+                        zh:"我們要如何改變蔬菜的分子結構，讓討厭的青椒或紅蘿蔔，吃起來的味道變得像水果軟糖一樣甜？",
+                        en:"How might we change the molecular structure of vegetables so they taste exactly like sweet fruit gummies to a child's tongue?",
+                        case_zh:"【案例：神秘果 (Miracle Berry) / 分子料理】\n有一種叫「神秘果」的果實，吃完後舌頭的味覺受器會暫時改變，接著吃檸檬也會覺得是甜的。此外，分子料理廚師利用低溫烹調與晶球化技術，能將蔬菜的纖維軟化並濃縮甜味，徹底改變食物的口感體驗。",
+                        case_en:"【Case: Molecular Gastronomy】\nChefs use science to alter food textures and flavors. Also, 'Miracle Berries' can temporarily alter taste buds to make sour foods taste sweet."
+                    }
+                ],
+                tech: [
+                    {
+                        zh:"我們要如何把昨天晚上做的夢像電影一樣錄下來，明天早上起床後可以播放給同學看？",
+                        en:"How might we record the dreams we had last night like a movie, so we can show them to our classmates in the morning?",
+                        case_zh:"【案例：fMRI 腦波成像技術】\n加州大學柏克萊分校的科學家，已經能利用核磁共振掃描大腦視覺皮層的血流，並透過 AI 重建受試者當時「看到」的模糊影像。雖然還沒完全普及，但「夢境錄影機」在科學上已不再是純粹的幻想。",
+                        case_en:"【Case: Brain Decoding】\nScientists at UC Berkeley have used fMRI scans and AI to reconstruct images of what a person is seeing or imagining, paving the way for dream recording."
+                    }
+                ],
+                sdgs: [
+                    {
+                        zh:"我們要如何發明一種喝完水後可以直接吃掉的瓶子，讓這個世界上再也不會有塑膠空瓶的垃圾？",
+                        en:"How might we invent a water bottle that we can eat right after drinking, so there is zero plastic trash left behind?",
+                        case_zh:"【案例：Ooho 水球】\n這是一家新創公司研發的「可食用包裝」。他們利用海藻萃取物做成透明的薄膜包住水，看起來像一顆巨大的水滴。喝的時候可以直接把整顆水球放進嘴裡咬破，包裝本身富含纖維，完全不會製造垃圾。",
+                        case_en:"【Case: Ooho Water Pods】\nOoho created edible water bubbles made from seaweed extract. You can eat the packaging along with the water, eliminating plastic waste entirely."
+                    }
+                ],
+                // Fallbacks for other categories to ensure high quality
+                creative: [{zh:"我們要如何只用家裡的廢棄紙箱，就建造出一座真正能運作、能讓朋友進去玩的遊樂場？", en:"How might we build a fully functional amusement park using only discarded cardboard boxes from home?", case_zh:"【案例：Caine's Arcade】\n9 歲男孩 Caine Monroy 在爸爸的修車廠裡，只用紙箱和膠帶做出了投籃機、夾娃娃機。他甚至設計了門票系統和防作弊機制，證明了創意比昂貴的材料更重要。", case_en:"【Case: Caine's Arcade】\nA 9-year-old boy built an elaborate cardboard arcade in his dad's auto shop, complete with ticket systems and prizes, sparking a global creativity movement."}],
+                transport: [{zh:"我們要如何讓校車的窗戶變成神奇的螢幕，讓我們在上學的路上感覺像是坐太空船去火星？", en:"How might we turn school bus windows into magic screens that make the commute feel like a spaceship trip to Mars?", case_zh:"【案例：Mars Experience Bus】\nLockheed Martin 公司為了激發兒童對太空的興趣，改造了一輛校車。當車子移動時，窗戶上的透明螢幕會根據車速顯示火星的地表風景，讓孩子體驗真實的「火星通勤」。", case_en:"【Case: Mars Experience Bus】\nLockheed Martin transformed a school bus with VR windows that displayed the Martian landscape moving in sync with the bus's actual speed."}],
+                wellbeing: [{zh:"我們要如何讓吃藥這件苦差事，變得到像喝果汁一樣開心，甚至讓我期待吃藥的時間？", en:"How might we make taking bitter medicine as enjoyable as drinking juice, making me look forward to it?", case_zh:"【案例：XIT 藥水吸管】\n設計師發明了一種特殊的寬吸管，將藥粉或藥水封裝在吸管內部。當小朋友用這根吸管喝自己喜歡的果汁或汽水時，藥物會隨著飲料一起被吸入，藥味被飲料蓋過，讓吃藥過程變得無感且有趣。", case_en:"【Case: Medicine Straws】\nSpecial straws designed to hold medication inside. As the child drinks their favorite juice through the straw, the medicine is delivered seamlessly."}],
+                relationships: [{zh:"我們要如何讓兩個正在吵架的朋友，在不說話的情況下，也能在 10 分鐘內自動和好並笑出來？", en:"How might we help two fighting friends make up and laugh within 10 minutes without speaking a word?", case_zh:"【案例：和解長椅 (Buddy Bench)】\n許多歐美小學在操場設有「和解長椅」。規則是：如果你想找人玩或想和好，就去坐在上面。這是一個明確的視覺訊號，邀請其他人主動靠近，打破了僵局與面子問題。", case_en:"【Case: The Buddy Bench】\nSchools install specific benches on playgrounds. Sitting on it signals 'I want a friend' or 'I want to make up', inviting others to initiate contact."}],
+                work: [{zh:"我們要如何讓寫功課這件事，變得像玩手機遊戲一樣，有獎勵、有排行榜，甚至讓人上癮？", en:"How might we make doing homework as addictive as a mobile game, complete with rewards and leaderboards?", case_zh:"【案例：Duolingo (多鄰國)】\n這款語言學習 App 把「學習」完全遊戲化。它有「連勝火焰」逼你每天登入，有「寶箱」獎勵，還有排行榜競爭。如果你偷懶，那隻綠色貓頭鷹還會傳送像朋友一樣的哀怨訊息給你，讓你捨不得不去練習。", case_en:"【Case: Duolingo】\nDuolingo gamifies learning with streaks, leaderboards, and lives. It uses psychological triggers found in gaming to keep users addicted to studying languages."}],
+                business: [{zh:"我們要如何開一家檸檬水攤，不只賣飲料，還能根據客人的心情調配出專屬的魔法藥水？", en:"How might we open a lemonade stand that sells not just drinks, but magic potions customized to the customer's mood?", case_zh:"【案例：BeeSweet Lemonade】\n一位 4 歲小女孩 Mikaila 使用曾祖母的亞麻籽檸檬水配方創業，但她加入了一個強大的故事：「拯救蜜蜂」。每賣出一瓶就捐款保護蜜蜂。這讓她的檸檬水不只是飲料，而是「拯救地球的藥水」，最後成功獲得全美數百家超市上架。", case_en:"【Case: BeeSweet Lemonade】\nA 4-year-old girl founded a lemonade brand with a mission to save bees. The strong purpose transformed a simple drink into a meaningful contribution, landing a huge distribution deal."}],
+                esg: [{zh:"我們要如何把吃完飯後的剩菜剩飯，變成家裡植物最喜歡的營養午餐，而且完全不會臭？", en:"How might we turn leftover food into a delicious lunch for house plants without any bad smell?", case_zh:"【案例：智慧廚餘機 (Smart Composters)】\n像 Lomi 這樣的現代家電，能在幾小時內將濕黏的廚餘烘乾、絞碎並殺菌，變成乾燥的有機肥料土。過程完全靜音且無味，讓處理垃圾變成了生產資源的過程。", case_en:"【Case: Smart Kitchen Composters】\nDevices like Lomi dry and grind food waste into nutrient-rich soil overnight, odorless and mess-free, turning waste into a resource for home gardening."}]
+            },
+            youth: {
+                mystery: [
+                    {
+                        zh:"我們要如何把自己的意識或聲音上傳到雲端，讓我在很久以後，還能用我的聲音跟未來的曾孫聊天？",
+                        en:"How might we upload our consciousness or voice to the cloud, allowing us to chat with our great-grandchildren in the distant future?",
+                        case_zh:"【案例：HereAfter AI】\n這款 App 讓使用者在生前回答一系列關於人生回憶的問題並錄音。當人過世後，AI 會分析這些數據。未來的親友可以對著 App 提問，AI 會搜索合適的錄音片段來回答，彷彿那個人還活著跟你對話一樣。",
+                        case_en:"【Case: HereAfter AI】\nThis app records your life stories in your own voice. After you pass away, an AI lets loved ones ask questions, and it responds with relevant clips of your voice."
+                    },
+                    {
+                        zh:"我們要如何利用晚上睡覺做夢的 8 小時，在夢裡練習英文口說或數學解題，讓睡覺不再只是睡覺？",
+                        en:"How might we use the 8 hours of sleep to practice English or solve math problems inside our dreams?",
+                        case_zh:"【案例：Prophetic 清醒夢頭帶】\n這家新創公司開發了一種頭帶 (Halo)，聲稱能利用超音波刺激大腦前額葉，幫助使用者穩定進入「清醒夢 (Lucid Dreaming)」狀態。在這種狀態下，你知道自己在做夢，因此可以有意識地控制夢境內容來進行技能訓練。",
+                        case_en:"【Case: Prophetic Halo】\nA wearable headband that aims to induce stable lucid dreams using ultrasound signals, allowing users to consciously practice skills while sleeping."
+                    }
+                ],
+                life: [
+                    { 
+                        zh: "我們要如何在不刪除 Instagram 的情況下，騙過大腦，讓它不再對那些炫耀的照片感到焦慮或嫉妒？", 
+                        en: "How might we trick our brains into stopping the anxiety and jealousy from Instagram photos without deleting the app?", 
+                        case_zh: "【案例：手機灰階模式 (Grayscale Mode)】\n心理學家發現，手機 App 之所以吸引人，很大原因是鮮豔的紅色通知和多彩的圖片刺激了多巴胺。透過將手機螢幕設定為「黑白模式」，Instagram 瞬間變成了無聊的報紙，大腦的興奮感會大幅降低，自然就減少了滑手機的慾望與比較心態。", 
+                        case_en: "【Case: Grayscale Mode】\nTurning your phone screen to black and white removes the dopamine-triggering colors from apps. Instagram becomes less stimulating, naturally reducing scrolling addiction and anxiety." 
+                    },
+                    { 
+                        zh: "我們要如何利用人類「懶惰」的心理，設計一種機制，讓我每次花錢買飲料時，不知不覺就存了一筆錢？", 
+                        en: "How might we use our laziness to design a mechanism that secretly saves money for us every time we buy a drink?", 
+                        case_zh: "【案例：Acorns / Monzo 零錢投資】\n這些金融 App 利用「自動湊整 (Round-ups)」機制。當你刷卡買一杯 $45 元的咖啡，App 會自動扣款 $50 元，並將多出來的 $5 元自動轉入投資帳戶。因為金額很小，你不會感到痛苦，但在一年後會發現自己莫名其妙存了一大筆錢。", 
+                        case_en: "【Case: Acorns / Round-ups】\nThese apps round up your purchases to the nearest dollar and invest the spare change. It makes saving painless and invisible, leveraging the fact that we don't notice small amounts." 
+                    }
+                ],
+                tech: [
+                    {
+                        zh:"我們要如何在網路上聊天時，立刻分辨出對方到底是真實的人類，還是一個超高智商的 AI 機器人？",
+                        en:"How might we instantly tell if the person we are chatting with online is a real human or a super-intelligent AI robot?",
+                        case_zh:"【案例：WorldCoin (世界幣)】\n這是 ChatGPT 創辦人 Sam Altman 的另一個項目。為了證明「我是人」，他們開發了一種金屬球 (Orb) 掃描使用者的虹膜。只有通過虹膜認證的帳號，才能獲得「人類身分證明 (World ID)」，確保在未來的網路上，我們能區分真人與 AI。",
+                        case_en:"【Case: WorldCoin】\nUses a physical device called the 'Orb' to scan irises and create a unique 'World ID'. This digital passport proves you are a human, not a bot, on the internet."
+                    }
+                ],
+                relationships: [
+                    {
+                        zh:"我們要如何在不想赴約的時候，優雅地拒絕朋友的邀請，而不會讓場面變得很尷尬或傷感情？",
+                        en:"How might we elegantly decline a friend's invitation when we don't want to go, without making it awkward or hurting feelings?",
+                        case_zh:"【案例：Goblin Tools / AI 委婉語氣轉換器】\n現在有許多 AI 工具可以幫助社交恐懼症患者。你只要輸入原本心裡想的粗魯實話（例如：我很累不想去），AI 會幫你轉換成「專業且溫暖」的拒絕文案，讓你能夠得體地設立界線。",
+                        case_en:"【Case: AI Tone Rewriters】\nTools like Goblin Tools allow you to type a blunt refusal, and the AI rewrites it into a polite, warm, and socially acceptable message, reducing social anxiety."
+                    }
+                ],
+                education: [
+                    {
+                        zh:"我們要如何把枯燥的歷史課，變成一場可以親自參與的「刺客教條」遊戲，讓我親眼看到金字塔是怎麼蓋好的？",
+                        en:"How might we turn boring history classes into an immersive 'Assassin's Creed' game, letting me see how the Pyramids were built?",
+                        case_zh:"【案例：Ubisoft 發現之旅 (Discovery Tour)】\n遊戲公司 Ubisoft 發現很多老師用《刺客教條》來教歷史，於是他們推出了「無戰鬥版本」。學生可以在古埃及或古希臘的城市中自由行走，會有導遊解說當時的建築與文化，把 3A 級遊戲變成了最強的歷史教材。",
+                        case_en:"【Case: Assassin's Creed Discovery Tour】\nUbisoft created a combat-free mode of their game specifically for education. Students can walk through ancient Egypt or Greece, taking guided tours of historical sites."
+                    }
+                ],
+                food: [
+                    {
+                        zh:"我們要如何把大學生最愛吃的泡麵，變成一種富含蛋白質與維他命的「超級食物」，讓媽媽再也不能說它不健康？",
+                        en:"How might we turn instant noodles into a protein-packed 'superfood', so moms can never say they are unhealthy again?",
+                        case_zh:"【案例：Vite Ramen】\n這是一家由美國大學生創立的公司。他們重新設計了泡麵的麵體，加入了高含量的蛋白質、膳食纖維和每日所需的維生素。雖然泡法一樣簡單，但營養價值卻等同於一份完整的健康餐。",
+                        case_en:"【Case: Vite Ramen】\nFounded by students, this company re-engineered instant noodles to be nutritionally complete, packed with protein and essential vitamins, making convenience food healthy."
+                    }
+                ],
+                creative: [
+                    {
+                        zh:"我們要如何把失戀後留下的那些禮物和紀念品，變成一種藝術展覽，甚至還能賣門票賺錢？",
+                        en:"How might we turn the leftover gifts and souvenirs from a breakup into an art exhibition, and even sell tickets to make money?",
+                        case_zh:"【案例：失戀博物館 (Museum of Broken Relationships)】\n這是一個在克羅埃西亞創立的博物館。他們向全世界徵集「分手遺物」，每件物品旁邊都附上一段當事人的真實故事。這不僅療癒了捐贈者，也讓參觀者在別人的故事中找到共鳴，現在已經巡迴全球展出。",
+                        case_en:"【Case: Museum of Broken Relationships】\nA museum that crowdsources items left over from breakups. Each item is displayed with its story. It turns personal grief into a collective, artistic experience."
+                    }
+                ],
+                transport: [
+                    {
+                        zh:"我們要如何利用每天坐公車或捷運的通勤時間，把它變成我的專屬健身房，到站的時候剛好運動完？",
+                        en:"How might we turn the daily bus or subway commute into a personal gym session, so I've finished working out when I arrive?",
+                        case_zh:"【案例：Bike Bus (單車巴士)】\n有些概念設計將巴士的座椅改裝成健身腳踏車。乘客上車後，可以用踩踏板來抵銷車資，或者單純運動。這將「被動的等待時間」轉化為「主動的健康時間」。",
+                        case_en:"【Case: Bike Bus Concepts】\nDesigns that replace bus seats with stationary bikes. Passengers can workout during their commute, potentially even generating electricity or earning ride credits."
+                    }
+                ],
+                wellbeing: [
+                    {
+                        zh:"我們要如何在考試前那種心臟快跳出來的緊張時刻，用 5 分鐘就強制讓大腦冷靜下來？",
+                        en:"How might we force our brains to calm down in just 5 minutes during that heart-pounding panic before an exam?",
+                        case_zh:"【案例：箱式呼吸法 (Box Breathing)】\n這不是普通的深呼吸，而是美國海豹部隊 (Navy SEALs) 在戰場高壓下用來冷靜的技術。吸氣4秒、閉氣4秒、吐氣4秒、閉氣4秒。這個特定的節奏能強制切換自律神經系統，從「戰鬥逃跑」模式切換回「放鬆」模式。",
+                        case_en:"【Case: Box Breathing】\nA technique used by Navy SEALs. Inhale 4s, hold 4s, exhale 4s, hold 4s. This rhythmic breathing physically forces the nervous system to switch from high-stress to calm."
+                    }
+                ],
+                sdgs: [
+                    {
+                        zh:"我們要如何讓喝手搖飲料這件事，變得跟騎 Ubike 一樣，杯子可以到處借、到處還，完全不需要用一次性塑膠杯？",
+                        en:"How might we make drinking bubble tea like riding a shared bike—borrow a cup anywhere, return it anywhere, with zero plastic waste?",
+                        case_zh:"【案例：好盒器 / 循環杯平台】\n這些服務建立了城市級的「杯子租借系統」。你在 A 店買飲料時借用循環杯，喝完後可以拿到 B 店或捷運站的自助歸還機歸還。廠商會負責統一清洗消毒，實現真正的零廢棄循環。",
+                        case_en:"【Case: Cup Rental Systems】\nServices that create a network of reusable cups. You rent a cup at a tea shop and drop it off at a kiosk or another shop later for professional cleaning, just like bike-sharing."
+                    }
+                ],
+                work: [
+                    {
+                        zh:"我們要如何把一張無聊的 A4 紙履歷，變成一部像 Netflix 預告片一樣精彩的短影音，讓老闆迫不及待想見我？",
+                        en:"How might we turn a boring A4 resume into a Netflix-style trailer, making employers desperate to meet me?",
+                        case_zh:"【案例：TikTok Resumes】\nTikTok 曾推出官方的求職功能，鼓勵年輕人拍攝 60 秒的創意自我介紹影片來應徵工作。許多知名品牌（如 Chipotle, Target）都參與其中，因為影片更能展現一個人的個性、口條與創意，這些是白紙黑字看不出來的。",
+                        case_en:"【Case: TikTok Resumes】\nA pilot program where users applied for jobs with short videos instead of text resumes. It allowed candidates to showcase personality and creativity, which attracted major innovative brands."
+                    }
+                ],
+                business: [
+                    {
+                        zh:"我們要如何利用我平常畫畫或打遊戲的興趣，在網路上賺到零用錢，而不是去打工端盤子？",
+                        en:"How might we turn hobbies like drawing or gaming into pocket money online, instead of working a traditional part-time job?",
+                        case_zh:"【案例：Fiverr / Gumroad】\n這些是「微技能」變現平台。即使你只是擅長幫人去背照片、擅長模仿某個動漫角色的聲音，或者擅長做 Notion 筆記模板，你都可以在這些平台上把這些小技能變成商品販售給全世界的人。",
+                        case_en:"【Case: Fiverr / Gumroad】\nPlatforms that allow you to monetize micro-skills. Whether it's removing backgrounds from photos, doing voiceovers, or selling digital templates, you can turn small hobbies into income."
+                    }
+                ],
+                esg: [
+                    {
+                        zh:"我們要如何一眼就看出這家公司是真的在做環保，還是只是把包裝換成綠色來騙我們的「漂綠」行為？",
+                        en:"How might we instantly spot if a company is truly eco-friendly or just 'greenwashing' us with green packaging?",
+                        case_zh:"【案例：Provenance / 區塊鏈溯源】\n這家英國公司利用區塊鏈技術不可篡改的特性，來記錄產品的供應鏈。消費者只要掃描 QR Code，就能看到這件衣服的棉花是在哪個農場採收、工人的薪資是否有支付。資訊透明化是打破漂綠行銷的最強武器。",
+                        case_en:"【Case: Provenance】\nA platform that uses blockchain to verify supply chain claims. Scanning a product reveals its true journey and impact, making transparency the ultimate weapon against greenwashing."
+                    }
+                ]
+            },
+            adult: {
+                mystery: [
+                    { 
+                        zh: "我們要如何利用人類「討厭」某樣東西的強烈情緒，反而把這群黑粉轉化為品牌最忠實的擁護者？", 
+                        en: "How might we use the strong emotion of 'hating' something to turn haters into the brand's most loyal advocates?", 
+                        case_zh: "【案例：Marmite 酵母醬】\nMarmite 是一種味道極其特殊的抹醬。品牌發現大家都愛恨分明，於是他們不試圖討好所有人，反而推出了「Love it or Hate it」的官方行銷活動，甚至販售寫著「我討厭 Marmite」的衣服。這種誠實與幽默感，反而讓它成為英國不可取代的國民文化標誌。", 
+                        case_en: "【Case: Marmite】\nEmbracing the fact that their product is polarizing, Marmite launched the 'Love it or Hate it' campaign. By validating the haters, they strengthened the bond with the lovers and created a cultural icon." 
+                    }, 
+                    { 
+                        zh: "我們要如何預測那些看起來完全不可能發生、但一旦發生就會摧毀公司的「黑天鵝」事件，並提前做好準備？", 
+                        en: "How might we predict 'Black Swan' events that seem impossible but could destroy the company, and prepare for them in advance?", 
+                        case_zh: "【案例：殼牌石油 (Shell) 情境規劃】\n1970 年代，殼牌石油不依賴單一的預測數據，而是設立小組專門撰寫「科幻小說般的極端劇本」（例如：如果明天產油國突然聯合斷供怎麼辦？）。當石油危機真的爆發時，因為他們早在劇本裡演練過應對策略，所以成為唯一一家迅速反應並獲利的石油巨頭。", 
+                        case_en: "【Case: Shell Scenario Planning】\nInstead of predicting one future, Shell created extreme 'what if' scenarios (like an oil embargo). When the 1973 oil crisis hit, they were the only major company prepared to react immediately." 
+                    }
+                ],
+                work: [
+                    { 
+                        zh: "我們要如何解決遠距工作時，同事之間因為缺乏閒聊而越來越疏離、信任感降低的隱形危機？", 
+                        en: "How might we solve the invisible crisis of eroding trust and isolation in remote teams due to the lack of casual chitchat?", 
+                        case_zh: "【案例：GitLab 的隨機咖啡時間 (Virtual Coffee)】\nGitLab 是一間完全沒有實體辦公室的公司。為了彌補這點，他們在 Slack 上開發了一個機器人，每週會「隨機強制」配對兩位不認識的員工進行 15 分鐘視訊。規則是：嚴禁談論公事，只能聊生活、寵物或興趣。這重建了茶水間的社交功能。", 
+                        case_en: "【Case: GitLab Virtual Coffee】\nGitLab's bot randomly pairs employees for 15-minute video calls with a strict rule: NO work talk. It simulates the watercooler moments essential for building human connection." 
+                    },
+                    { 
+                        zh: "我們要如何讓公司裡冗長、無效的會議時間縮短一半，但最後做出的決策品質反而大幅提升？", 
+                        en: "How might we cut long, ineffective meeting times in half, while significantly improving the quality of the final decisions?", 
+                        case_zh: "【案例：Amazon 的六頁備忘錄 (6-Page Memo)】\nJeff Bezos 禁止在會議中使用 PPT，因為條列式簡報容易掩蓋邏輯漏洞。他要求開會前，報告者必須寫好一份完整的敘事文章。會議前 20 分鐘，所有人像在圖書館一樣安靜默讀。這確保了討論建立在所有人「深度理解」的基礎上，而不是浪費時間在解釋資訊。", 
+                        case_en: "【Case: Amazon 6-Page Memo】\nAmazon bans PowerPoint. Meetings start with 20 minutes of silent reading of a narrative memo. This ensures everyone is on the same page before discussion starts, eliminating vague bullet points." 
+                    }
+                ],
+                business: [
+                     {
+                        zh:"我們要如何把一次性賣斷的產品（如機車），變成一種像訂閱 Netflix 一樣、每個月持續產生現金流的服務？",
+                        en:"How might we turn a one-time product sale (like a scooter) into a monthly recurring revenue service, just like subscribing to Netflix?",
+                        case_zh:"【案例：Gogoro / Rolls-Royce】\nGogoro 不只是賣車，它主要賣的是「能源訂閱服務」。甚至飛機引擎製造商 Rolls-Royce 也有「Power by the Hour」模式，航空公司不買引擎，而是根據「飛行時數」付費。這將商業模式從「賣硬體」轉變為「賣效能與服務」。",
+                        case_en:"【Case: Gogoro / Rolls-Royce】\nGogoro sells 'energy subscriptions' rather than just scooters. Rolls-Royce charges airlines per hour of flight ('Power by the Hour') instead of selling engines. This shifts the model from hardware to service."
+                     }
+                ],
+                esg: [
+                    { 
+                        zh: "我們要如何設計一種商業模式，讓企業做得越環保，反而賺越多錢，而不是把環保當成一種燒錢的慈善？", 
+                        en: "How might we design a business model where being more eco-friendly generates more profit, rather than being a costly charity?", 
+                        case_zh: "【案例：Tesla 碳權交易 (Regulatory Credits)】\n在 Tesla 造車尚未獲利的早期，他們靠著將「零排放額度（碳權）」賣給那些無法達標的傳統燃油車廠，每年賺進數億美元的淨利（基本上是競爭對手在補貼 Tesla）。這證明了環保標準本身可以被轉化為一種高利潤的虛擬商品。", 
+                        case_en: "【Case: Tesla Regulatory Credits】\nTesla monetized its zero-emission status by selling carbon credits to polluting car companies. This turned compliance into a massive revenue stream, funding their growth." 
+                    }
+                ],
+                life: [
+                    {
+                        zh:"我們要如何在寸土寸金、極度擁擠的都市裡，為每個人找到一個可以完全獨處、大吼大叫也不會被聽到的私人空間？",
+                        en:"How might we find a private space for everyone in a crowded city where they can be alone or scream without being heard?",
+                        case_zh:"【案例：電話亭 KTV / 睡眠艙】\n亞洲城市出現了許多「單人電話亭 KTV」或機場的「睡眠膠囊」。這些微型空間利用了城市的畸零地（如商場角落），提供了極致的隔音與隱私，滿足了現代人在高壓社交下渴望片刻「消失」的需求。",
+                        case_en:"【Case: Solo Karaoke Booths】\nSoundproof micro-booths in malls allow people to sing or relax alone for 15 minutes. They utilize leftover public space to provide on-demand privacy and stress relief."
+                    }
+                ],
+                education: [
+                    {
+                        zh:"我們要如何在成年之後，還能保持像 5 歲小孩一樣對世界充滿好奇與發問的能力，而不是被經驗固化？",
+                        en:"How might we maintain the curiosity of a 5-year-old after growing up, instead of being trapped by our own experience?",
+                        case_zh:"【案例：逆向導師制度 (Reverse Mentoring)】\n前奇異電氣 (GE) 執行長 Jack Welch 推行了這個制度。他要求高階主管必須配對一位「年輕員工」作為導師，由年輕人教老闆關於網路、社群媒體或新世代的價值觀。這強迫資深者放下身段，重新向新手學習。",
+                        case_en:"【Case: Reverse Mentoring】\nCompanies pair senior executives with junior employees. The junior acts as the mentor, teaching the senior about trends, tech, and Gen Z culture, forcing leaders to stay curious."
+                    }
+                ],
+                food: [
+                    {
+                        zh:"我們要如何解決外送食物過程中產生的大量碳排放，讓叫外賣這件事也能達成「碳中和」？",
+                        en:"How might we eliminate the massive carbon footprint of food delivery, making ordering takeout a carbon-neutral act?",
+                        case_zh:"【案例：Foodpanda / UberEats 的綠色車隊】\n許多平台開始補助外送員使用電動機車或腳踏車。在歐洲，更有專門使用「貨運自行車 (Cargo Bikes)」的物流車隊，不僅零排放，在擁擠的市中心反而比汽車送得更快。",
+                        case_en:"【Case: Cargo Bike Logistics】\nDelivery fleets in Europe are shifting to electric cargo bikes. They are zero-emission and often faster than cars in congested city centers, solving both pollution and traffic."
+                    }
+                ],
+                creative: [
+                    {
+                        zh:"我們要如何在枯燥、重複的行政工作中發揮創意，讓這些瑣碎的事情自動完成，把時間留給更重要的事情？",
+                        en:"How might we unleash creativity in boring admin work, automating trivial tasks to free up time for what matters?",
+                        case_zh:"【案例：Zapier / 自動化腳本】\n現在的「創意」不只是畫畫，還包含了「流程設計」。利用 No-Code 工具（如 Zapier），員工可以像玩積木一樣，把 Gmail, Slack, Excel 串接起來。例如：收到發票自動存入雲端並通知會計。這種「自動化思維」是現代職場最強的創意力。",
+                        case_en:"【Case: No-Code Automation】\nUsing tools like Zapier to connect apps. Creativity is now about designing workflows—like automatically saving attachments to Dropbox—turning boring tasks into invisible, automated processes."
+                    }
+                ],
+                tech: [
+                    {
+                        zh:"我們要如何確保人工智慧在學習人類世界的資料時，不會學到人類的歧視與偏見（如性別歧視或種族歧視）？",
+                        en:"How might we ensure AI doesn't learn human biases like racism or sexism when training on real-world data?",
+                        case_zh:"【案例：AI 憲法 / RLHF】\nAnthropic 等公司提出了「Constitutional AI（AI 憲法）」的概念，先給 AI 一套基本原則（如：不可歧視）。在訓練過程中，AI 會自我評估回答是否符合憲法。此外，OpenAI 使用 RLHF（人類回饋強化學習），由多元化的人類團隊來為 AI 的回答打分數，人工修正偏見。",
+                        case_en:"【Case: Constitutional AI】\nGiving AI a set of 'principles' to follow during training. Combined with RLHF (Reinforcement Learning from Human Feedback), diverse human teams correct the AI to reduce bias."
+                    }
+                ],
+                relationships: [
+                    {
+                        zh:"我們要如何在各自忙碌、居住在不同城市的生活中，還能維持深層的友誼，而不只是社群媒體上的點讚之交？",
+                        en:"How might we maintain deep friendships while living busy lives in different cities, going beyond just liking posts on social media?",
+                        case_zh:"【案例：聲音日記 (Audio Pen Pals)】\n現在流行一種「非同步語音交流」。朋友之間不強求即時講電話（壓力大），而是像以前寫信一樣，錄一段 5-10 分鐘的「Podcast」給對方，分享最近的心情。對方可以在開車或做家事時聽，並在有空時回錄。這種方式比文字有溫度，又比電話無負擔。",
+                        case_en:"【Case: Asynchronous Audio Messages】\nInstead of scheduling calls, friends send long voice notes like personal podcasts. The recipient listens when convenient. It keeps the warmth of voice without the pressure of live scheduling."
+                    }
+                ],
+                transport: [
+                    {
+                        zh:"我們要如何解決網購包裹配送到家門口的「最後一哩路」成本過高、又容易沒人收件的問題？",
+                        en:"How might we solve the high cost and missed deliveries of the 'last mile' problem in e-commerce?",
+                        case_zh:"【案例：Starship 配送機器人】\n在美國許多大學校園與社區，已經出現了像稍微大一點的吸塵器般的六輪機器人。它們會自動行駛在人行道上，將餐點或包裹送到你家門口。你只需用手機解鎖蓋子取貨。這大幅降低了人力成本與碳排放。",
+                        case_en:"【Case: Starship Robots】\nAutonomous six-wheeled robots that drive on sidewalks to deliver food and packages. Users unlock them with a phone. It's cheaper and greener than a delivery truck."
+                    }
+                ],
+                wellbeing: [
+                    {
+                        zh:"我們要如何在不能離開辦公室的情況下，每天也能獲得像度假一樣的高品質休息與充電？",
+                        en:"How might we get vacation-quality rest and recharge every day without leaving the office?",
+                        case_zh:"【案例：Google Energy Pods (睡眠艙)】\nGoogle 與許多科技公司引進了充滿未來感的「睡眠艙」。它有一個半封閉的罩子阻擋視覺干擾，並播放白噪音。設定 20 分鐘後，它會利用輕柔的燈光與震動喚醒你。這將「午睡」正規化為提升生產力的必要手段，而非偷懶。",
+                        case_en:"【Case: Energy Pods】\nFuturistic napping chairs found in Google offices. They use privacy visors, zero-gravity positioning, and timed waking lights to provide a perfect 20-minute power nap for productivity."
+                    }
+                ]
+            }
+        };
+
+        // --- COMPONENTS ---
+
+        const CategoryPill = ({ cat, isSelected, onClick, lang }) => (
+            <button 
+                onClick={onClick}
+                className={`
+                    flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-bold transition-all duration-300 whitespace-nowrap
+                    ${isSelected 
+                        ? 'bg-slate-800 text-white shadow-lg scale-105' 
+                        : 'bg-white/60 text-slate-600 hover:bg-white hover:shadow-md border border-transparent hover:border-slate-100'}
+                `}
+            >
+                {cat.icon}
+                <span>{lang === 'zh' ? cat.zh : cat.en}</span>
+            </button>
+        );
+
+        const RoleCard = ({ role, icon, label, description, color, onClick }) => (
+            <button 
+                onClick={onClick}
+                className={`
+                    group relative overflow-hidden rounded-3xl p-6 text-left transition-all duration-300
+                    hover:scale-[1.02] hover:shadow-xl border border-white/40
+                    ${color} bg-opacity-90 backdrop-blur-md
+                `}
+            >
+                <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:opacity-20 transition-opacity transform group-hover:rotate-12 group-hover:scale-125 duration-500">
+                    {icon}
+                </div>
+                <div className="relative z-10">
+                    <div className="w-12 h-12 rounded-2xl bg-white/90 shadow-sm flex items-center justify-center mb-4 text-2xl group-hover:scale-110 transition-transform">
+                        {icon}
+                    </div>
+                    <h3 className="text-xl font-bold text-slate-800 mb-1">{label}</h3>
+                    <p className="text-sm text-slate-600 font-medium opacity-80">{description}</p>
+                </div>
+            </button>
+        );
+
+        const Modal = ({ isOpen, onClose, lang }) => {
+            if (!isOpen) return null;
+            return (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-200">
+                    <div className="bg-white/95 backdrop-blur-xl w-full max-w-lg rounded-3xl shadow-2xl p-8 relative border border-white/50 animate-pop">
+                        <button onClick={onClose} className="absolute top-4 right-4 p-2 rounded-full hover:bg-slate-100 transition text-slate-500">
+                            <X size={20} />
+                        </button>
+                        <h2 className="text-2xl font-black text-slate-800 mb-4 flex items-center gap-2">
+                            <Lightbulb className="text-yellow-500" />
+                            {lang === 'zh' ? '關於 HMW 思維' : 'About HMW Thinking'}
+                        </h2>
+                        <div className="space-y-4 text-slate-600 leading-relaxed">
+                            <p>
+                                {lang === 'zh'
+                                    ? '「How Might We」（我們要如何...）是史丹佛設計學院 (d.school) 提倡的創新核心句型。'
+                                    : '"How Might We" is the core framing for innovation at Stanford d.school.'}
+                            </p>
+                            <p>
+                                {lang === 'zh'
+                                    ? '當我們說「我們無法...」時，大腦會關閉；但當我們問「我們要如何...」時，大腦會自動開始尋找解決方案。這是一個將「困難」轉化為「機會」的魔法咒語。'
+                                    : 'Instead of saying "We can\'t", asking "How might we" triggers the brain to find solutions. It turns problems into opportunities.'}
+                            </p>
+                        </div>
+                        <button onClick={onClose} className="mt-8 w-full py-3 bg-slate-900 text-white rounded-xl font-bold hover:bg-slate-800 transition shadow-lg">
+                            {lang === 'zh' ? '開始探索' : 'Start Exploring'}
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        // --- MAIN APP COMPONENT ---
+
+        function App() {
+            const [lang, setLang] = useState('zh');
+            const [role, setRole] = useState(null);
+            const [category, setCategory] = useState(null);
+            const [question, setQuestion] = useState(null);
+            const [showCase, setShowCase] = useState(false);
+            const [loading, setLoading] = useState(false);
+            const [showModal, setShowModal] = useState(false);
+            
+            // Limit feature state
+            const [viewsLeft, setViewsLeft] = useState(DAILY_VIEW_LIMIT);
+            const [isShaking, setIsShaking] = useState(false);
+            
+            // History to prevent repeats
+            const historyRef = useRef({});
+
+            // Initialize daily limit on mount
+            useEffect(() => {
+                const today = new Date().toDateString();
+                const storedData = localStorage.getItem('hmw_daily_limits');
+                
+                if (storedData) {
+                    const { date, count } = JSON.parse(storedData);
+                    if (date === today) {
+                        setViewsLeft(count);
+                    } else {
+                        // Reset for new day
+                        setViewsLeft(DAILY_VIEW_LIMIT);
+                        localStorage.setItem('hmw_daily_limits', JSON.stringify({ date: today, count: DAILY_VIEW_LIMIT }));
+                    }
+                } else {
+                    // Initialize first time
+                    setViewsLeft(DAILY_VIEW_LIMIT);
+                    localStorage.setItem('hmw_daily_limits', JSON.stringify({ date: today, count: DAILY_VIEW_LIMIT }));
+                }
+            }, []);
+
+            // Theme configuration based on role
+            const theme = useMemo(() => {
+                const themes = {
+                    child: { bg: 'bg-gradient-to-br from-orange-50 to-yellow-50', accent: 'text-orange-600', card: 'bg-white/80' },
+                    youth: { bg: 'bg-gradient-to-br from-indigo-50 to-purple-50', accent: 'text-indigo-600', card: 'bg-white/80' },
+                    adult: { bg: 'bg-gradient-to-br from-slate-50 to-emerald-50', accent: 'text-emerald-700', card: 'bg-white/90' },
+                    default: { bg: 'bg-slate-50', accent: 'text-slate-600' }
+                };
+                return role ? themes[role] : themes.default;
+            }, [role]);
+
+            // Logic to get random question
+            const generateQuestion = (targetCat = category) => {
+                if (!role) return;
+                
+                setLoading(true);
+                setShowCase(false); // Reset accordion
+
+                // Simulate "Thinking" time for better UX
+                setTimeout(() => {
+                    const db = QUESTION_DATABASE[role] || {};
+                    let pool = [];
+
+                    if (targetCat === 'all') {
+                        Object.values(db).forEach(arr => pool.push(...arr));
+                    } else {
+                        pool = db[targetCat] || [];
+                    }
+
+                    // Fallback for empty categories
+                    if (pool.length === 0) {
+                        pool = [{
+                            zh: "此領域正在建構未來的可能性...", 
+                            en: "Possibilities are being constructed...", 
+                            case_zh: "請嘗試選擇其他分類！",
+                            case_en: "Please try another category!"
+                        }];
+                    }
+
+                    // History management
+                    const historyKey = `${role}-${targetCat}`;
+                    const seen = historyRef.current[historyKey] || new Set();
+                    
+                    let available = pool.filter(q => !seen.has(q.zh));
+                    if (available.length === 0) {
+                        seen.clear(); // Reset if all seen
+                        available = pool;
+                    }
+
+                    const randomQ = available[Math.floor(Math.random() * available.length)];
+                    
+                    // Add to history
+                    if (!historyRef.current[historyKey]) historyRef.current[historyKey] = new Set();
+                    historyRef.current[historyKey].add(randomQ.zh);
+
+                    setQuestion(randomQ);
+                    setLoading(false);
+                }, 400);
+            };
+
+            const handleCategorySelect = (catId) => {
+                setCategory(catId);
+                generateQuestion(catId);
+            };
+
+            const handleToggleCase = () => {
+                if (showCase) {
+                    setShowCase(false);
+                    return;
+                }
+
+                // If locked, shake and return
+                if (viewsLeft <= 0) {
+                    setIsShaking(true);
+                    setTimeout(() => setIsShaking(false), 300);
+                    return;
+                }
+
+                // Unlock
+                const newCount = viewsLeft - 1;
+                setViewsLeft(newCount);
+                setShowCase(true);
+                const today = new Date().toDateString();
+                localStorage.setItem('hmw_daily_limits', JSON.stringify({ date: today, count: newCount }));
+            };
+
+            // --- RENDER ---
+
+            // 1. Role Selection Screen
+            if (!role) {
+                return (
+                    <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-[#FAFAFA] relative overflow-hidden">
+                        {/* Background Decorations */}
+                        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-200/20 rounded-full blur-[100px] animate-float"></div>
+                        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-orange-200/20 rounded-full blur-[100px] animate-float" style={{animationDelay: '2s'}}></div>
+
+                        <div className="max-w-5xl w-full z-10">
+                            <div className="flex justify-between items-center mb-12">
+                                <div>
+                                    <h1 className="text-4xl md:text-6xl font-black text-slate-800 tracking-tight mb-2">
+                                        Possibility<span className="text-blue-600">.</span>
+                                    </h1>
+                                    <p className="text-slate-500 font-medium">
+                                        {lang === 'zh' ? '選擇視角，開啟創意思維' : 'Choose a perspective to ignite innovation'}
+                                    </p>
+                                </div>
+                                <button onClick={() => setLang(l => l === 'zh' ? 'en' : 'zh')} className="p-3 bg-white rounded-full shadow-sm hover:shadow-md transition text-slate-600 font-bold flex items-center gap-2">
+                                    <Globe size={18} /> {lang === 'zh' ? 'EN' : '中'}
+                                </button>
+                            </div>
+
+                            <div className="grid md:grid-cols-3 gap-6">
+                                <RoleCard 
+                                    onClick={() => setRole('child')}
+                                    role="child" 
+                                    icon="🎈" 
+                                    color="bg-orange-50 hover:bg-orange-100"
+                                    label={lang === 'zh' ? '兒童視角' : 'Child Mode'} 
+                                    description={lang === 'zh' ? '天馬行空，沒有限制的想像力' : 'Limitless imagination and pure curiosity.'}
+                                />
+                                <RoleCard 
+                                    onClick={() => setRole('youth')}
+                                    role="youth" 
+                                    icon="🚀" 
+                                    color="bg-indigo-50 hover:bg-indigo-100"
+                                    label={lang === 'zh' ? '青年視角' : 'Youth Mode'} 
+                                    description={lang === 'zh' ? '探索自我，挑戰現狀的衝勁' : 'Challenging status quo and self-discovery.'}
+                                />
+                                <RoleCard 
+                                    onClick={() => setRole('adult')}
+                                    role="adult" 
+                                    icon="💡" 
+                                    color="bg-slate-100 hover:bg-slate-200"
+                                    label={lang === 'zh' ? '專業視角' : 'Pro Mode'} 
+                                    description={lang === 'zh' ? '逆向思考，解決複雜問題的策略' : 'Strategic thinking for complex problems.'}
+                                />
+                            </div>
+                        </div>
+                    </div>
+                );
+            }
+
+            // 2. Main Workspace
+            return (
+                <div className={`min-h-screen flex flex-col ${theme.bg} transition-colors duration-700`}>
+                    
+                    {/* Navigation Bar */}
+                    <div className="sticky top-0 z-50 glass-panel border-b border-white/40">
+                        <div className="max-w-6xl mx-auto px-4 py-3">
+                            <div className="flex justify-between items-center mb-4">
+                                <button onClick={() => setRole(null)} className="flex items-center gap-2 text-slate-500 hover:text-slate-800 transition font-bold text-sm group">
+                                    <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center shadow-sm group-hover:scale-110 transition">
+                                        <RotateCcw size={14} />
+                                    </div>
+                                    <span className="hidden sm:inline">{lang === 'zh' ? '切換角色' : 'Switch Role'}</span>
+                                </button>
+                                
+                                <div className="flex items-center gap-1 bg-slate-100/50 p-1 rounded-full">
+                                    <button onClick={() => setLang('zh')} className={`px-3 py-1 rounded-full text-xs font-bold transition ${lang === 'zh' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-400'}`}>中</button>
+                                    <button onClick={() => setLang('en')} className={`px-3 py-1 rounded-full text-xs font-bold transition ${lang === 'en' ? 'bg-white shadow-sm text-slate-800' : 'text-slate-400'}`}>EN</button>
+                                </div>
+
+                                <button onClick={() => setShowModal(true)} className="p-2 text-slate-400 hover:text-blue-500 transition">
+                                    <Info size={20} />
+                                </button>
+                            </div>
+
+                            {/* Scrollable Category List */}
+                            <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-2 mask-linear">
+                                {CATEGORIES.map(cat => (
+                                    <CategoryPill 
+                                        key={cat.id} 
+                                        cat={cat} 
+                                        lang={lang}
+                                        isSelected={category === cat.id}
+                                        onClick={() => handleCategorySelect(cat.id)}
+                                    />
+                                ))}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Content Area */}
+                    <main className="flex-1 max-w-2xl mx-auto w-full p-4 flex flex-col justify-center items-center pb-20">
+                        
+                        {!category ? (
+                            <div className="text-center opacity-40 animate-pop mt-10">
+                                <div className="w-24 h-24 bg-white/50 rounded-full mx-auto flex items-center justify-center mb-6">
+                                    <ArrowUp className="w-10 h-10 text-slate-400 animate-bounce" />
+                                </div>
+                                <h2 className="text-2xl font-bold text-slate-800">
+                                    {lang === 'zh' ? '請選擇上方的一個領域' : 'Pick a topic above'}
+                                </h2>
+                                <p className="text-slate-500 mt-2">
+                                    {lang === 'zh' ? '開啟你的「How Might We」之旅' : 'To start your HMW journey'}
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="w-full relative">
+                                {/* The Card */}
+                                <div className={`
+                                    w-full glass-card rounded-[2rem] p-8 md:p-12 shadow-2xl relative overflow-hidden transition-all duration-500
+                                    ${loading ? 'opacity-50 scale-[0.98] blur-[2px]' : 'opacity-100 scale-100 blur-0'}
+                                `}>
+                                    {/* Decorative Blob */}
+                                    <div className={`absolute -top-20 -right-20 w-64 h-64 bg-gradient-to-br ${role === 'child' ? 'from-orange-200' : role === 'youth' ? 'from-purple-200' : 'from-emerald-100'} to-transparent rounded-full opacity-30 blur-3xl pointer-events-none`}></div>
+
+                                    {/* Header Info */}
+                                    <div className="flex justify-between items-start mb-8 relative z-10">
+                                        <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black tracking-widest uppercase bg-slate-100 text-slate-500`}>
+                                            {lang === 'zh' ? CATEGORIES.find(c => c.id === category)?.zh : CATEGORIES.find(c => c.id === category)?.en}
+                                        </span>
+                                        <div className="text-4xl">
+                                            {role === 'child' ? '🎈' : role === 'youth' ? '🚀' : '💡'}
+                                        </div>
+                                    </div>
+
+                                    {/* Question Text */}
+                                    <div className="min-h-[160px] flex items-center">
+                                        <h1 className="text-2xl md:text-3xl font-bold text-slate-800 leading-snug">
+                                            {question ? (lang === 'zh' ? question.zh : question.en) : '...'}
+                                        </h1>
+                                    </div>
+
+                                    {/* Divider */}
+                                    <div className="h-px w-full bg-slate-100 my-8"></div>
+
+                                    {/* Case Study Section (Limited Access) */}
+                                    <div className="relative z-10">
+                                        <button 
+                                            onClick={handleToggleCase}
+                                            className={`
+                                                group flex items-center gap-3 text-sm font-bold transition-all w-full p-3 rounded-xl border
+                                                ${viewsLeft > 0 || showCase ? 'hover:bg-blue-50 cursor-pointer border-transparent' : 'cursor-not-allowed bg-slate-100 border-slate-200 opacity-70'}
+                                                ${isShaking ? 'animate-shake' : ''}
+                                            `}
+                                        >
+                                            <div className={`p-2 rounded-full transition-colors ${showCase ? 'bg-blue-100 text-blue-600' : viewsLeft > 0 ? 'bg-slate-100 text-slate-500 group-hover:text-blue-600' : 'bg-slate-200 text-slate-400'}`}>
+                                                {showCase ? <Unlock size={16} /> : viewsLeft > 0 ? <Lightbulb size={16} /> : <Lock size={16} />}
+                                            </div>
+                                            
+                                            <div className="flex flex-col items-start">
+                                                <span className={`${showCase ? 'text-blue-700' : 'text-slate-600'}`}>
+                                                    {viewsLeft === 0 && !showCase 
+                                                        ? (lang === 'zh' ? '今日靈感額度已用完' : 'Daily limit reached') 
+                                                        : (lang === 'zh' ? '看看真實世界的靈感案例' : 'See Real-world Inspiration')}
+                                                </span>
+                                                <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+                                                    {lang === 'zh' ? `今日剩餘次數: ${viewsLeft}` : `Views left today: ${viewsLeft}`}
+                                                </span>
+                                            </div>
+
+                                            <div className={`ml-auto transition-transform duration-300 ${showCase ? 'rotate-180' : ''}`}>
+                                                <ChevronDown size={16} className="text-slate-400" />
+                                            </div>
+                                        </button>
+
+                                        {/* Lock Message if count is 0 and closed */}
+                                        {viewsLeft === 0 && !showCase && (
+                                            <div className="mt-2 text-xs text-center text-slate-400 italic animate-in fade-in">
+                                                {lang === 'zh' ? '試著依靠自己的想像力解決問題吧！' : 'Try to solve it with your own imagination!'}
+                                            </div>
+                                        )}
+
+                                        <div className={`
+                                            overflow-hidden transition-all duration-500 ease-in-out
+                                            ${showCase ? 'max-h-80 opacity-100 mt-4' : 'max-h-0 opacity-0'}
+                                        `}>
+                                            <div className="p-5 bg-slate-50/80 rounded-2xl border border-slate-100 text-slate-600 text-sm leading-relaxed whitespace-pre-line relative">
+                                                <div className="absolute top-0 left-0 w-1 h-full bg-blue-500 rounded-l-2xl"></div>
+                                                {question ? (lang === 'zh' ? question.case_zh : question.case_en) : ''}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {/* Action Buttons */}
+                                <div className="mt-8 flex justify-center">
+                                    <button 
+                                        onClick={() => generateQuestion()}
+                                        disabled={loading}
+                                        className={`
+                                            flex items-center gap-3 px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl active:scale-95 transition-all duration-200
+                                            bg-slate-900 text-white font-bold text-lg
+                                            disabled:opacity-70 disabled:cursor-not-allowed
+                                        `}
+                                    >
+                                        <RefreshCw size={20} className={loading ? 'animate-spin' : ''} />
+                                        <span>{lang === 'zh' ? '換下一個' : 'Next Question'}</span>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+
+                    <Modal isOpen={showModal} onClose={() => setShowModal(false)} lang={lang} />
+                </div>
+            );
+        }
+
+        const root = createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
